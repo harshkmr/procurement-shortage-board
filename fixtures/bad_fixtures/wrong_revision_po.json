@@ -1,0 +1,11 @@
+{
+  "po_id": "INBOUND-9901",
+  "sku": "MCU-3201",
+  "quantity": 1000,
+  "supplier_id": "SUP-001",
+  "supplier_name": "Apex Semiconductors",
+  "expected_delivery": "2024-12-20",
+  "status": "confirmed",
+  "_test_note": "INVALID: References rev-A but lockfile locks MCU-3201 at rev-B",
+  "revision": "rev-A"
+}

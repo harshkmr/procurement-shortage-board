@@ -1,0 +1,110 @@
+[
+  {
+    "sku": "MCU-3201",
+    "description": "ARM Cortex-M4 Microcontroller 168MHz",
+    "category": "semiconductors",
+    "on_hand": 1200,
+    "reserved": 300,
+    "unit_of_measure": "pcs",
+    "warehouse": "WH-01"
+  },
+  {
+    "sku": "CAP-1002",
+    "description": "Ceramic Capacitor 100nF 50V X7R",
+    "category": "semiconductors",
+    "on_hand": 50000,
+    "reserved": 5000,
+    "unit_of_measure": "pcs",
+    "warehouse": "WH-01"
+  },
+  {
+    "sku": "RES-4410",
+    "description": "Precision Thin-Film Resistor 10kΩ 0.1%",
+    "category": "semiconductors",
+    "on_hand": 30000,
+    "reserved": 2000,
+    "unit_of_measure": "pcs",
+    "warehouse": "WH-01"
+  },
+  {
+    "sku": "VRG-2205",
+    "description": "Low-Dropout Voltage Regulator 3.3V 500mA",
+    "category": "semiconductors",
+    "on_hand": 800,
+    "reserved": 200,
+    "unit_of_measure": "pcs",
+    "warehouse": "WH-01"
+  },
+  {
+    "sku": "SENS-7701",
+    "description": "MEMS Barometric Pressure Sensor I2C",
+    "category": "semiconductors",
+    "on_hand": 150,
+    "reserved": 50,
+    "unit_of_measure": "pcs",
+    "warehouse": "WH-02"
+  },
+  {
+    "sku": "BRK-5503",
+    "description": "Aluminum Mounting Bracket 60mm L-Type",
+    "category": "mechanical",
+    "on_hand": 2000,
+    "reserved": 100,
+    "unit_of_measure": "pcs",
+    "warehouse": "WH-03"
+  },
+  {
+    "sku": "HSK-6608",
+    "description": "Copper Heatsink 40x40mm Finned",
+    "category": "mechanical",
+    "on_hand": 300,
+    "reserved": 50,
+    "unit_of_measure": "pcs",
+    "warehouse": "WH-03"
+  },
+  {
+    "sku": "FAS-8812",
+    "description": "M3x8 Stainless Steel Fastener Kit (Bolt+Nut+Washer)",
+    "category": "mechanical",
+    "on_hand": 5000,
+    "reserved": 200,
+    "unit_of_measure": "pcs",
+    "warehouse": "WH-03"
+  },
+  {
+    "sku": "CON-3309",
+    "description": "20-Pin Dual-Row Board-to-Board Connector",
+    "category": "connectors",
+    "on_hand": 3000,
+    "reserved": 100,
+    "unit_of_measure": "pcs",
+    "warehouse": "WH-01"
+  },
+  {
+    "sku": "CON-3310",
+    "description": "40-Pin FPC/FFC ZIF Connector 0.5mm Pitch",
+    "category": "connectors",
+    "on_hand": 600,
+    "reserved": 20,
+    "unit_of_measure": "pcs",
+    "warehouse": "WH-01"
+  },
+  {
+    "sku": "PCB-0101",
+    "description": "6-Layer FR4 PCB Blank 100x80mm 1.6mm",
+    "category": "pcb",
+    "on_hand": 1500,
+    "reserved": 50,
+    "unit_of_measure": "pcs",
+    "warehouse": "WH-02"
+  },
+  {
+    "sku": "PWR-4401",
+    "description": "12V-to-5V DC-DC Buck Converter Module 3A",
+    "category": "power",
+    "on_hand": 100,
+    "reserved": 30,
+    "unit_of_measure": "pcs",
+    "warehouse": "WH-02"
+  }
+]

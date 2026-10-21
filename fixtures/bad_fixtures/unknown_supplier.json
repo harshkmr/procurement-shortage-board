@@ -1,0 +1,10 @@
+{
+  "po_id": "INBOUND-9902",
+  "sku": "MCU-3201",
+  "quantity": 2000,
+  "supplier_id": "SUP-999",
+  "supplier_name": "Shenzhen Grey Market Components",
+  "expected_delivery": "2024-11-25",
+  "status": "confirmed",
+  "_test_note": "INVALID: SUP-999 is not an authorized supplier in the lockfile for any SKU"
+}

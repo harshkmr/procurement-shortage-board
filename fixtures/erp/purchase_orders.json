@@ -1,0 +1,38 @@
+[
+  {
+    "po_id": "INBOUND-8830",
+    "sku": "MCU-3201",
+    "quantity": 500,
+    "supplier_id": "SUP-001",
+    "supplier_name": "Apex Semiconductors",
+    "expected_delivery": "2024-12-10",
+    "status": "confirmed"
+  },
+  {
+    "po_id": "INBOUND-8831",
+    "sku": "SENS-7701",
+    "quantity": 800,
+    "supplier_id": "SUP-005",
+    "supplier_name": "MicroSens Ltd",
+    "expected_delivery": "2025-01-05",
+    "status": "confirmed"
+  },
+  {
+    "po_id": "INBOUND-8832",
+    "sku": "CON-3310",
+    "quantity": 200,
+    "supplier_id": "SUP-007",
+    "supplier_name": "InterConnect Corp",
+    "expected_delivery": "2024-12-08",
+    "status": "in_transit"
+  },
+  {
+    "po_id": "INBOUND-8833",
+    "sku": "PWR-4401",
+    "quantity": 150,
+    "supplier_id": "SUP-009",
+    "supplier_name": "VoltBridge Electronics",
+    "expected_delivery": "2024-12-18",
+    "status": "confirmed"
+  }
+]

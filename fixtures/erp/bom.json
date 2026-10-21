@@ -1,0 +1,43 @@
+[
+  {
+    "assembly_id": "ASSY-CTRL-500",
+    "assembly_name": "Drone Flight Controller v5",
+    "revision": "rev-B",
+    "components": [
+      {"sku": "MCU-3201", "quantity_per": 2, "reference_designator": "U1,U2"},
+      {"sku": "CAP-1002", "quantity_per": 24, "reference_designator": "C1-C24"},
+      {"sku": "RES-4410", "quantity_per": 18, "reference_designator": "R1-R18"},
+      {"sku": "VRG-2205", "quantity_per": 2, "reference_designator": "U3,U4"},
+      {"sku": "PCB-0101", "quantity_per": 1, "reference_designator": "PCB1"},
+      {"sku": "CON-3309", "quantity_per": 3, "reference_designator": "J1-J3"},
+      {"sku": "CON-3310", "quantity_per": 1, "reference_designator": "J4"}
+    ]
+  },
+  {
+    "assembly_id": "ASSY-SENS-200",
+    "assembly_name": "Environmental Sensor Module",
+    "revision": "rev-B",
+    "components": [
+      {"sku": "SENS-7701", "quantity_per": 4, "reference_designator": "U1-U4"},
+      {"sku": "MCU-3201", "quantity_per": 1, "reference_designator": "U5"},
+      {"sku": "CAP-1002", "quantity_per": 12, "reference_designator": "C1-C12"},
+      {"sku": "RES-4410", "quantity_per": 8, "reference_designator": "R1-R8"},
+      {"sku": "PCB-0101", "quantity_per": 1, "reference_designator": "PCB1"},
+      {"sku": "CON-3309", "quantity_per": 2, "reference_designator": "J1,J2"}
+    ]
+  },
+  {
+    "assembly_id": "ASSY-PWR-100",
+    "assembly_name": "Power Distribution Board",
+    "revision": "rev-B",
+    "components": [
+      {"sku": "PWR-4401", "quantity_per": 3, "reference_designator": "U1-U3"},
+      {"sku": "CAP-1002", "quantity_per": 16, "reference_designator": "C1-C16"},
+      {"sku": "RES-4410", "quantity_per": 10, "reference_designator": "R1-R10"},
+      {"sku": "HSK-6608", "quantity_per": 3, "reference_designator": "HS1-HS3"},
+      {"sku": "BRK-5503", "quantity_per": 4, "reference_designator": "BRK1-BRK4"},
+      {"sku": "FAS-8812", "quantity_per": 12, "reference_designator": "HW1-HW12"},
+      {"sku": "PCB-0101", "quantity_per": 1, "reference_designator": "PCB1"}
+    ]
+  }
+]

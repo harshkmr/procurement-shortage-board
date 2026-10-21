@@ -1,0 +1,115 @@
+{
+  "lockfile_version": "1.0",
+  "generated_at": "2024-11-01T00:00:00Z",
+  "checksum": "sha256:a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2",
+  "entries": {
+    "MCU-3201": {
+      "supplier_id": "SUP-001",
+      "supplier_name": "Apex Semiconductors",
+      "locked_revision": "rev-B",
+      "unit_cost": 12.50,
+      "lead_time_days": 21,
+      "moq": 250,
+      "currency": "USD"
+    },
+    "CAP-1002": {
+      "supplier_id": "SUP-002",
+      "supplier_name": "Keramik Passives GmbH",
+      "locked_revision": "rev-A",
+      "unit_cost": 0.03,
+      "lead_time_days": 7,
+      "moq": 5000,
+      "currency": "USD"
+    },
+    "RES-4410": {
+      "supplier_id": "SUP-002",
+      "supplier_name": "Keramik Passives GmbH",
+      "locked_revision": "rev-A",
+      "unit_cost": 0.01,
+      "lead_time_days": 7,
+      "moq": 10000,
+      "currency": "USD"
+    },
+    "VRG-2205": {
+      "supplier_id": "SUP-003",
+      "supplier_name": "TekPower Solutions",
+      "locked_revision": "rev-C",
+      "unit_cost": 3.75,
+      "lead_time_days": 28,
+      "moq": 100,
+      "currency": "USD"
+    },
+    "SENS-7701": {
+      "supplier_id": "SUP-005",
+      "supplier_name": "MicroSens Ltd",
+      "locked_revision": "rev-B",
+      "unit_cost": 8.90,
+      "lead_time_days": 35,
+      "moq": 50,
+      "currency": "USD"
+    },
+    "BRK-5503": {
+      "supplier_id": "SUP-006",
+      "supplier_name": "Precision Metal Works",
+      "locked_revision": "rev-A",
+      "unit_cost": 1.20,
+      "lead_time_days": 10,
+      "moq": 100,
+      "currency": "USD"
+    },
+    "HSK-6608": {
+      "supplier_id": "SUP-006",
+      "supplier_name": "Precision Metal Works",
+      "locked_revision": "rev-B",
+      "unit_cost": 2.85,
+      "lead_time_days": 14,
+      "moq": 50,
+      "currency": "USD"
+    },
+    "FAS-8812": {
+      "supplier_id": "SUP-006",
+      "supplier_name": "Precision Metal Works",
+      "locked_revision": "rev-A",
+      "unit_cost": 0.45,
+      "lead_time_days": 5,
+      "moq": 500,
+      "currency": "USD"
+    },
+    "CON-3309": {
+      "supplier_id": "SUP-007",
+      "supplier_name": "InterConnect Corp",
+      "locked_revision": "rev-A",
+      "unit_cost": 0.65,
+      "lead_time_days": 18,
+      "moq": 200,
+      "currency": "USD"
+    },
+    "CON-3310": {
+      "supplier_id": "SUP-007",
+      "supplier_name": "InterConnect Corp",
+      "locked_revision": "rev-B",
+      "unit_cost": 1.10,
+      "lead_time_days": 18,
+      "moq": 100,
+      "currency": "USD"
+    },
+    "PCB-0101": {
+      "supplier_id": "SUP-008",
+      "supplier_name": "CircuitBoard Asia",
+      "locked_revision": "rev-D",
+      "unit_cost": 4.50,
+      "lead_time_days": 21,
+      "moq": 100,
+      "currency": "USD"
+    },
+    "PWR-4401": {
+      "supplier_id": "SUP-009",
+      "supplier_name": "VoltBridge Electronics",
+      "locked_revision": "rev-A",
+      "unit_cost": 6.25,
+      "lead_time_days": 42,
+      "moq": 25,
+      "currency": "USD"
+    }
+  }
+}

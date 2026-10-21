@@ -1,0 +1,37 @@
+[
+  {
+    "order_id": "PO-2024-0451",
+    "assembly_id": "ASSY-CTRL-500",
+    "quantity": 500,
+    "due_date": "2024-12-15",
+    "priority": "standard"
+  },
+  {
+    "order_id": "PO-2024-0452",
+    "assembly_id": "ASSY-CTRL-500",
+    "quantity": 300,
+    "due_date": "2024-11-30",
+    "priority": "urgent"
+  },
+  {
+    "order_id": "PO-2024-0453",
+    "assembly_id": "ASSY-SENS-200",
+    "quantity": 400,
+    "due_date": "2025-01-10",
+    "priority": "standard"
+  },
+  {
+    "order_id": "PO-2024-0454",
+    "assembly_id": "ASSY-PWR-100",
+    "quantity": 200,
+    "due_date": "2024-12-20",
+    "priority": "low"
+  },
+  {
+    "order_id": "PO-2024-0455",
+    "assembly_id": "ASSY-SENS-200",
+    "quantity": 150,
+    "due_date": "2024-12-05",
+    "priority": "urgent"
+  }
+]

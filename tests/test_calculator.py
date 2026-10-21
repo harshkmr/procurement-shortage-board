@@ -1,0 +1,198 @@
+"""Unit tests for shortage computation, MOQ rounding, and risk scoring."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from procurement_board.calculator import (
+    calculate_gross_demand,
+    calculate_risk_score,
+    compute_shortages,
+)
+from procurement_board.loader import load_all_fixtures
+from procurement_board.models import (
+    BOMEntry,
+    ComponentRequirement,
+    DemandOrder,
+    InventoryItem,
+    LockedSupplyEntry,
+    Lockfile,
+    PurchaseOrder,
+    RiskTier,
+)
+
+
+def test_calculate_gross_demand_aggregation():
+    """Test demand aggregation across multiple orders of same and different assemblies."""
+    comp1 = ComponentRequirement(sku="PART-A", quantity_per=2, reference_designator="U1,U2")
+    comp2 = ComponentRequirement(sku="PART-B", quantity_per=5, reference_designator="C1-C5")
+    bom1 = BOMEntry(
+        assembly_id="ASSY-1",
+        assembly_name="Assy 1",
+        revision="rev-A",
+        components=(comp1, comp2),
+    )
+
+    comp3 = ComponentRequirement(sku="PART-A", quantity_per=3, reference_designator="U3-U5")
+    bom2 = BOMEntry(
+        assembly_id="ASSY-2",
+        assembly_name="Assy 2",
+        revision="rev-A",
+        components=(comp3,),
+    )
+
+    orders = [
+        DemandOrder(order_id="ORD-1", assembly_id="ASSY-1", quantity=100, due_date="2024-12-01", priority="standard"),
+        DemandOrder(order_id="ORD-2", assembly_id="ASSY-1", quantity=50, due_date="2024-12-05", priority="urgent"),
+        DemandOrder(order_id="ORD-3", assembly_id="ASSY-2", quantity=40, due_date="2024-12-10", priority="low"),
+    ]
+
+    demands, prios = calculate_gross_demand(orders, {"ASSY-1": bom1, "ASSY-2": bom2})
+
+    # PART-A: (100 * 2) + (50 * 2) + (40 * 3) = 200 + 100 + 120 = 420
+    assert demands["PART-A"] == 420
+    # PART-B: (100 * 5) + (50 * 5) = 750
+    assert demands["PART-B"] == 750
+    # Highest priority for PART-A was urgent (from ORD-2)
+    assert prios["PART-A"] == "urgent"
+    assert prios["PART-B"] == "urgent"
+
+
+def test_compute_shortages_ample_inventory(sample_dataset):
+    """Test component with excess inventory (CAP-1002) results in 0 net shortage and LOW risk."""
+    inv, boms, demand, pos, lockfile = sample_dataset
+    shortages = compute_shortages(inv, boms, demand, pos, lockfile)
+
+    cap_items = [it for it in shortages if it.sku == "CAP-1002"]
+    assert len(cap_items) == 1
+    cap = cap_items[0]
+
+    assert cap.net_shortage == 0
+    assert cap.replenishment_qty == 0
+    assert cap.total_cost == 0.0
+    assert cap.risk_tier == RiskTier.LOW
+    assert cap.risk_score == 0.0
+
+
+def test_compute_shortages_inbound_po_offset(sample_dataset):
+    """Test inbound POs correctly offset gross demand and reduce net shortage."""
+    inv, boms, demand, pos, lockfile = sample_dataset
+    shortages = compute_shortages(inv, boms, demand, pos, lockfile)
+
+    mcu_items = [it for it in shortages if it.sku == "MCU-3201"]
+    assert len(mcu_items) == 1
+    mcu = mcu_items[0]
+
+    # Gross demand: 500*2 + 300*2 + 400*1 + 150*1 = 1000 + 600 + 400 + 150 = 2150
+    assert mcu.gross_demand == 2150
+    # On-hand: 1200, reserved: 300 => available = 900
+    assert mcu.on_hand_available == 900
+    # Inbound PO: 500
+    assert mcu.inbound_po_qty == 500
+    # Net shortage: 2150 - (900 + 500) = 750
+    assert mcu.net_shortage == 750
+    # MOQ for MCU is 250 => ceil(750/250) * 250 = 750
+    assert mcu.replenishment_qty == 750
+    # Cost: 750 * 12.50 = 9375.00
+    assert mcu.total_cost == 9375.00
+    assert mcu.risk_tier == RiskTier.CRITICAL
+
+
+def test_moq_batching_exact_and_rounding():
+    """Test MOQ rounding logic across exact multiples and remainders."""
+    # Setup single item test
+    lock = Lockfile(
+        lockfile_version="1.0",
+        generated_at="",
+        checksum="",
+        entries={
+            "ITEM-MOQ50": LockedSupplyEntry(
+                sku="ITEM-MOQ50",
+                supplier_id="SUP-1",
+                supplier_name="Vendor",
+                locked_revision="rev-1",
+                unit_cost=10.0,
+                lead_time_days=10,
+                moq=50,
+                currency="USD",
+            )
+        },
+    )
+
+    bom = {
+        "ASSY": BOMEntry(
+            assembly_id="ASSY",
+            assembly_name="Assy",
+            revision="1",
+            components=(ComponentRequirement("ITEM-MOQ50", 1, ""),),
+        )
+    }
+
+    # Case A: Shortage = 12 -> Replenishment = 50
+    shortages = compute_shortages(
+        inventory={"ITEM-MOQ50": InventoryItem("ITEM-MOQ50", "", "", 0, 0, "", "")},
+        boms=bom,
+        demand_orders=[DemandOrder("1", "ASSY", 12, "", "standard")],
+        purchase_orders=[],
+        lockfile=lock,
+    )
+    assert shortages[0].net_shortage == 12
+    assert shortages[0].replenishment_qty == 50
+
+    # Case B: Shortage = 50 -> Replenishment = 50
+    shortages = compute_shortages(
+        inventory={"ITEM-MOQ50": InventoryItem("ITEM-MOQ50", "", "", 0, 0, "", "")},
+        boms=bom,
+        demand_orders=[DemandOrder("1", "ASSY", 50, "", "standard")],
+        purchase_orders=[],
+        lockfile=lock,
+    )
+    assert shortages[0].net_shortage == 50
+    assert shortages[0].replenishment_qty == 50
+
+    # Case C: Shortage = 51 -> Replenishment = 100
+    shortages = compute_shortages(
+        inventory={"ITEM-MOQ50": InventoryItem("ITEM-MOQ50", "", "", 0, 0, "", "")},
+        boms=bom,
+        demand_orders=[DemandOrder("1", "ASSY", 51, "", "standard")],
+        purchase_orders=[],
+        lockfile=lock,
+    )
+    assert shortages[0].net_shortage == 51
+    assert shortages[0].replenishment_qty == 100
+
+
+def test_risk_scoring_tiers():
+    """Test risk scoring formula and tier assignments."""
+    # Zero shortage is always LOW
+    tier, score = calculate_risk_score(100, 0, 30, "urgent")
+    assert tier == RiskTier.LOW
+    assert score == 0.0
+
+    # High lead time + large shortage + urgent priority -> CRITICAL
+    tier, score = calculate_risk_score(1000, 900, 35, "urgent")
+    assert tier == RiskTier.CRITICAL
+    assert score >= 70.0
+
+    # Moderate shortage + medium lead time + standard -> HIGH
+    tier, score = calculate_risk_score(1000, 300, 18, "standard")
+    assert tier in (RiskTier.HIGH, RiskTier.CRITICAL)
+
+
+def test_deterministic_ordering(sample_dataset):
+    """Test that shortage items are strictly ordered by (-risk_score, -net_shortage, sku)."""
+    inv, boms, demand, pos, lockfile = sample_dataset
+    shortages = compute_shortages(inv, boms, demand, pos, lockfile)
+
+    for i in range(len(shortages) - 1):
+        a = shortages[i]
+        b = shortages[i + 1]
+        # Check primary key: risk_score descending
+        if a.risk_score != b.risk_score:
+            assert a.risk_score >= b.risk_score
+        elif a.net_shortage != b.net_shortage:
+            assert a.net_shortage >= b.net_shortage
+        else:
+            assert a.sku <= b.sku
