@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
-from typing import Any
+from typing import Any, TypeAlias
 
 from procurement_board.exceptions import FixtureLoadError, LockfileIntegrityError
 from procurement_board.models import (
@@ -17,8 +18,16 @@ from procurement_board.models import (
     PurchaseOrder,
 )
 
+JsonValue: TypeAlias = dict[str, Any] | list[Any] | str | int | float | bool | None
 
-def _read_json(filepath: Path) -> Any:
+
+def calculate_lockfile_checksum(raw_entries: dict[str, Any]) -> str:
+    """Calculate deterministic SHA-256 checksum over canonical lockfile entries."""
+    canonical = json.dumps(raw_entries, sort_keys=True, separators=(",", ":"))
+    return f"sha256:{hashlib.sha256(canonical.encode('utf-8')).hexdigest()}"
+
+
+def _read_json(filepath: Path) -> JsonValue:
     """Read and parse a JSON file safely."""
     try:
         with open(filepath, "r", encoding="utf-8") as f:
@@ -211,18 +220,19 @@ def load_purchase_orders(filepath: str | Path) -> list[PurchaseOrder]:
     return pos
 
 
-def load_lockfile(filepath: str | Path) -> Lockfile:
+def load_lockfile(filepath: str | Path, verify_checksum: bool = True) -> Lockfile:
     """Load and validate supply_dependencies.lock file.
 
     Args:
         filepath: Path to supply_dependencies.lock.
+        verify_checksum: Whether to verify entries against lockfile checksum.
 
     Returns:
         Lockfile domain object.
 
     Raises:
         FixtureLoadError: If file cannot be read.
-        LockfileIntegrityError: If lockfile schema or structure is invalid.
+        LockfileIntegrityError: If lockfile schema, structure, or checksum is invalid.
     """
     path = Path(filepath)
     raw_data = _read_json(path)
@@ -237,6 +247,13 @@ def load_lockfile(filepath: str | Path) -> Lockfile:
 
         if not isinstance(raw_entries, dict):
             raise LockfileIntegrityError("'entries' key in lockfile must be a dictionary")
+
+        if verify_checksum and checksum:
+            computed = calculate_lockfile_checksum(raw_entries)
+            if checksum != computed:
+                raise LockfileIntegrityError(
+                    f"Lockfile checksum mismatch: expected '{checksum}', calculated '{computed}'"
+                )
 
         entries: dict[str, LockedSupplyEntry] = {}
         for sku, entry_data in raw_entries.items():
@@ -269,12 +286,14 @@ def load_lockfile(filepath: str | Path) -> Lockfile:
 def load_all_fixtures(
     erp_dir: str | Path,
     lockfile_path: str | Path,
+    verify_checksum: bool = True,
 ) -> tuple[dict[str, InventoryItem], dict[str, BOMEntry], list[DemandOrder], list[PurchaseOrder], Lockfile]:
     """Load all ERP fixtures and the lockfile in one call.
 
     Args:
         erp_dir: Directory containing inventory.json, bom.json, demand.json, purchase_orders.json.
         lockfile_path: Path to supply_dependencies.lock.
+        verify_checksum: Whether to verify lockfile checksum.
 
     Returns:
         Tuple of (inventory, boms, demand_orders, purchase_orders, lockfile).
@@ -284,5 +303,5 @@ def load_all_fixtures(
     boms = load_bom(erp_path / "bom.json")
     demand = load_demand(erp_path / "demand.json")
     pos = load_purchase_orders(erp_path / "purchase_orders.json")
-    lockfile = load_lockfile(lockfile_path)
+    lockfile = load_lockfile(lockfile_path, verify_checksum=verify_checksum)
     return inventory, boms, demand, pos, lockfile

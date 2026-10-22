@@ -131,6 +131,17 @@ def test_load_lockfile_invalid_schema(tmp_path: Path):
         load_lockfile(bad_file)
 
 
+def test_load_lockfile_checksum_mismatch(tmp_path: Path, lockfile_path: Path):
+    """Test tampered lockfile checksum raises LockfileIntegrityError."""
+    data = json.loads(lockfile_path.read_text(encoding="utf-8"))
+    data["checksum"] = "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+    tampered_file = tmp_path / "tampered.lock"
+    tampered_file.write_text(json.dumps(data), encoding="utf-8")
+
+    with pytest.raises(LockfileIntegrityError, match="checksum mismatch"):
+        load_lockfile(tampered_file)
+
+
 def test_load_all_fixtures_integration(erp_dir: Path, lockfile_path: Path):
     """Test all fixtures load and cross-reference successfully."""
     inv, boms, demand, pos, lock = load_all_fixtures(erp_dir, lockfile_path)
@@ -139,3 +150,110 @@ def test_load_all_fixtures_integration(erp_dir: Path, lockfile_path: Path):
     assert len(demand) == 5
     assert len(pos) == 4
     assert len(lock.entries) == 12
+
+
+def test_read_json_unexpected_read_error(monkeypatch, tmp_path: Path):
+    """Test unexpected OSError raises FixtureLoadError with 'Unexpected read error'."""
+    from procurement_board.loader import _read_json
+    test_file = tmp_path / "dummy.json"
+    test_file.touch()
+
+    def mock_open(*args, **kwargs):
+        raise OSError("Disk read error")
+
+    monkeypatch.setattr("builtins.open", mock_open)
+    with pytest.raises(FixtureLoadError, match="Unexpected read error"):
+        _read_json(test_file)
+
+
+def test_load_inventory_item_not_dict(tmp_path: Path):
+    """Test inventory item not being a dict raises FixtureLoadError."""
+    bad_file = tmp_path / "inv_not_dict.json"
+    bad_file.write_text(json.dumps(["string_item"]), encoding="utf-8")
+    with pytest.raises(FixtureLoadError, match="must be an object"):
+        load_inventory(bad_file)
+
+
+def test_load_inventory_invalid_value(tmp_path: Path):
+    """Test inventory item with invalid numeric value raises FixtureLoadError."""
+    bad_file = tmp_path / "inv_bad_val.json"
+    bad_file.write_text(json.dumps([{"sku": "A", "on_hand": "NOT_AN_INT"}]), encoding="utf-8")
+    with pytest.raises(FixtureLoadError, match="Invalid field value"):
+        load_inventory(bad_file)
+
+
+def test_load_bom_error_branches(tmp_path: Path):
+    """Test BOM error branches: invalid root, non-dict entry, non-list components, bad component."""
+    f1 = tmp_path / "bom_root.json"
+    f1.write_text(json.dumps({"not": "a list"}), encoding="utf-8")
+    with pytest.raises(FixtureLoadError, match="Expected top-level JSON array"):
+        load_bom(f1)
+
+    f2 = tmp_path / "bom_not_dict.json"
+    f2.write_text(json.dumps(["not a dict"]), encoding="utf-8")
+    with pytest.raises(FixtureLoadError, match="must be an object"):
+        load_bom(f2)
+
+    f3 = tmp_path / "bom_comps_not_list.json"
+    f3.write_text(json.dumps([{"assembly_id": "A1", "components": "string"}]), encoding="utf-8")
+    with pytest.raises(FixtureLoadError, match="must be a list"):
+        load_bom(f3)
+
+    f4 = tmp_path / "bom_comp_not_dict.json"
+    f4.write_text(json.dumps([{"assembly_id": "A1", "components": [123]}]), encoding="utf-8")
+    with pytest.raises(FixtureLoadError, match="must be an object"):
+        load_bom(f4)
+
+    f5 = tmp_path / "bom_comp_bad_val.json"
+    f5.write_text(json.dumps([{"assembly_id": "A1", "components": [{"sku": "S", "quantity_per": "bad"}]}]), encoding="utf-8")
+    with pytest.raises(FixtureLoadError, match="Invalid field value"):
+        load_bom(f5)
+
+
+def test_load_demand_error_branches(tmp_path: Path):
+    """Test demand error branches: invalid root, non-dict order, bad value."""
+    f1 = tmp_path / "dem_root.json"
+    f1.write_text(json.dumps({"not": "a list"}), encoding="utf-8")
+    with pytest.raises(FixtureLoadError, match="Expected top-level JSON array"):
+        load_demand(f1)
+
+    f2 = tmp_path / "dem_not_dict.json"
+    f2.write_text(json.dumps(["not a dict"]), encoding="utf-8")
+    with pytest.raises(FixtureLoadError, match="must be an object"):
+        load_demand(f2)
+
+    f3 = tmp_path / "dem_bad_val.json"
+    f3.write_text(json.dumps([{"order_id": "O1", "assembly_id": "A1", "quantity": "bad"}]), encoding="utf-8")
+    with pytest.raises(FixtureLoadError, match="Invalid field value"):
+        load_demand(f3)
+
+
+def test_load_purchase_orders_error_branches(tmp_path: Path):
+    """Test PO error branches: non-dict item, invalid value."""
+    f1 = tmp_path / "po_root.json"
+    f1.write_text(json.dumps("not a list or dict"), encoding="utf-8")
+    with pytest.raises(FixtureLoadError, match="Expected top-level JSON array"):
+        load_purchase_orders(f1)
+
+    f2 = tmp_path / "po_not_dict.json"
+    f2.write_text(json.dumps(["not a dict"]), encoding="utf-8")
+    with pytest.raises(FixtureLoadError, match="must be an object"):
+        load_purchase_orders(f2)
+
+    f3 = tmp_path / "po_bad_val.json"
+    f3.write_text(json.dumps([{"po_id": "P1", "sku": "S1", "supplier_id": "SUP1", "quantity": "bad"}]), encoding="utf-8")
+    with pytest.raises(FixtureLoadError, match="Invalid field value"):
+        load_purchase_orders(f3)
+
+
+def test_load_lockfile_error_branches(tmp_path: Path):
+    """Test lockfile error branches: entry not dict, bad value."""
+    f1 = tmp_path / "lock_entry_not_dict.json"
+    f1.write_text(json.dumps({"entries": {"SKU1": "not a dict"}}), encoding="utf-8")
+    with pytest.raises(LockfileIntegrityError, match="must be a dictionary"):
+        load_lockfile(f1, verify_checksum=False)
+
+    f2 = tmp_path / "lock_bad_val.json"
+    f2.write_text(json.dumps({"entries": {"SKU1": {"supplier_id": "S1", "unit_cost": "bad"}}}), encoding="utf-8")
+    with pytest.raises(LockfileIntegrityError, match="Invalid value type"):
+        load_lockfile(f2, verify_checksum=False)

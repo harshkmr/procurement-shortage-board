@@ -1,7 +1,7 @@
 {
   "lockfile_version": "1.0",
   "generated_at": "2024-11-01T00:00:00Z",
-  "checksum": "sha256:a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2",
+  "checksum": "sha256:89ee2a258e24ec8a76c4b2cf15122b9803f382e3c9496712e38f6e6c217664c7",
   "entries": {
     "MCU-3201": {
       "supplier_id": "SUP-001",

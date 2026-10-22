@@ -156,6 +156,37 @@ def create_text_chunk(keyword: str, text: str) -> PNGChunk:
     return PNGChunk(chunk_type=b"tEXt", data=key_bytes + b"\x00" + val_bytes)
 
 
+def create_itxt_chunk(keyword: str, text: str, compressed: bool = False) -> PNGChunk:
+    """Create an RFC-2083 iTXt (International Textual Data) chunk.
+
+    Args:
+        keyword: String keyword (1-79 chars).
+        text: Text value string.
+        compressed: Whether to compress the text using zlib deflate.
+
+    Returns:
+        PNGChunk with type b'iTXt'.
+    """
+    key_bytes = keyword.encode("utf-8")[:79]
+    comp_flag = b"\x01" if compressed else b"\x00"
+    comp_method = b"\x00"
+    lang_tag = b""
+    trans_key = b""
+    text_bytes = zlib.compress(text.encode("utf-8")) if compressed else text.encode("utf-8")
+    data = (
+        key_bytes
+        + b"\x00"
+        + comp_flag
+        + comp_method
+        + lang_tag
+        + b"\x00"
+        + trans_key
+        + b"\x00"
+        + text_bytes
+    )
+    return PNGChunk(chunk_type=b"iTXt", data=data)
+
+
 def inject_png_metadata(
     png_bytes: bytes,
     metadata: dict[str, str],

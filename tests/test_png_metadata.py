@@ -93,3 +93,39 @@ def test_extract_png_metadata_from_file(tmp_path: Path, minimal_png_bytes: bytes
 
     extracted = extract_png_metadata(file_path)
     assert extracted.get("CustomField") == "CustomValue"
+
+
+def test_itxt_chunk_uncompressed_and_compressed(minimal_png_bytes: bytes):
+    """Test creating and extracting uncompressed and compressed iTXt chunks."""
+    from procurement_board.png_metadata import create_itxt_chunk
+
+    itxt_plain = create_itxt_chunk("PlainText", "Hello World!", compressed=False)
+    itxt_comp = create_itxt_chunk("CompressedText", "A" * 500, compressed=True)
+
+    chunks = read_png_chunks(minimal_png_bytes)
+    # Assemble with both iTXt chunks
+    parts = [PNG_SIGNATURE]
+    for c in chunks:
+        if c.chunk_type == b"IEND":
+            parts.append(itxt_plain.to_bytes())
+            parts.append(itxt_comp.to_bytes())
+        parts.append(c.to_bytes())
+
+    reconstructed = b"".join(parts)
+    meta = extract_png_metadata(reconstructed)
+
+    assert meta["PlainText"] == "Hello World!"
+    assert meta["CompressedText"] == "A" * 500
+
+
+def test_png_chunk_invalid_type_length():
+    """Test PNGChunk constructor rejects chunk type not 4 bytes."""
+    with pytest.raises(ValueError, match="Chunk type must be exactly 4 bytes"):
+        PNGChunk(b"BAD", b"")
+
+
+def test_read_png_truncated_chunks():
+    """Test reading truncated PNG byte streams raises ValueError."""
+    # Truncate length
+    with pytest.raises(ValueError, match="Truncated PNG"):
+        read_png_chunks(PNG_SIGNATURE + b"\x00\x00\x00\x10IHDR\x00")

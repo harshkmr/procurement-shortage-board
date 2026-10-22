@@ -178,7 +178,62 @@ def test_risk_scoring_tiers():
 
     # Moderate shortage + medium lead time + standard -> HIGH
     tier, score = calculate_risk_score(1000, 300, 18, "standard")
-    assert tier in (RiskTier.HIGH, RiskTier.CRITICAL)
+    assert tier == RiskTier.HIGH
+
+
+def test_compute_shortages_unlocked_sku_fallback():
+    """Test fallback values when a component is not registered in the lockfile."""
+    empty_lock = Lockfile("1.0", "", "sha256:abc", {})
+    bom = {
+        "ASSY-1": BOMEntry(
+            assembly_id="ASSY-1",
+            assembly_name="Assy 1",
+            revision="rev-A",
+            components=(ComponentRequirement("UNLOCKED-SKU", 10, "U1"),),
+        )
+    }
+    shortages = compute_shortages(
+        inventory={"UNLOCKED-SKU": InventoryItem("UNLOCKED-SKU", "Desc", "cat", 0, 0, "pcs", "WH-1")},
+        boms=bom,
+        demand_orders=[DemandOrder("ORD-1", "ASSY-1", 5, "2024-12-01", "standard")],
+        purchase_orders=[],
+        lockfile=empty_lock,
+    )
+    assert len(shortages) == 1
+    item = shortages[0]
+    assert item.sku == "UNLOCKED-SKU"
+    assert item.supplier_id == "UNLOCKED"
+    assert item.supplier_name == "Unknown Supplier"
+    assert item.locked_revision == "N/A"
+    assert item.unit_cost == 0.0
+    assert item.lead_time_days == 0
+    assert item.moq == 1
+
+
+def test_calculate_gross_demand_missing_bom_skipped():
+    """Test that demand order referencing unknown assembly is safely skipped."""
+    orders = [DemandOrder("ORD-X", "NONEXISTENT-ASSY", 100, "", "standard")]
+    demands, prios = calculate_gross_demand(orders, {})
+    assert len(demands) == 0
+    assert len(prios) == 0
+
+
+def test_calculate_risk_score_urgent_lead_time_critical_edge():
+    """Test CRITICAL tier edge: urgent priority with lead time >= 21 days even with small shortage ratio."""
+    # gross_demand=10000, net_shortage=50 -> shortage ratio is 0.005 (0.2 pts)
+    # lead_time=21 -> (21/35)*30 = 18 pts
+    # urgent -> 30 pts
+    # Total score = 0.2 + 18 + 30 = 48.2 (which is < 60), but urgent + lead_time >= 21 triggers CRITICAL!
+    tier, score = calculate_risk_score(10000, 50, 21, "urgent")
+    assert tier == RiskTier.CRITICAL
+    assert score < 60.0
+
+
+def test_calculate_risk_score_zero_gross_demand():
+    """Test risk score calculation when gross demand is zero but net shortage is positive."""
+    tier, score = calculate_risk_score(0, 10, 10, "standard")
+    assert tier == RiskTier.CRITICAL
+    assert score > 60.0
 
 
 def test_deterministic_ordering(sample_dataset):
@@ -189,7 +244,6 @@ def test_deterministic_ordering(sample_dataset):
     for i in range(len(shortages) - 1):
         a = shortages[i]
         b = shortages[i + 1]
-        # Check primary key: risk_score descending
         if a.risk_score != b.risk_score:
             assert a.risk_score >= b.risk_score
         elif a.net_shortage != b.net_shortage:

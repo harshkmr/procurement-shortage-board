@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
 from PIL import Image
 
 from procurement_board.calculator import compute_shortages
@@ -110,3 +111,96 @@ def test_find_magick_executable():
     """Test magick executable discovery helper."""
     # Custom non-existent path returns None
     assert find_magick_executable("/nonexistent/path/to/magick") is None
+
+
+def test_find_magick_executable_env_vars(tmp_path: Path, monkeypatch):
+    """Test discovery via MAGICK_BINARY and MAGICK_HOME environment variables."""
+    fake_bin = tmp_path / "fake_magick.exe"
+    fake_bin.touch()
+
+    monkeypatch.setenv("MAGICK_BINARY", str(fake_bin))
+    assert find_magick_executable() == str(fake_bin)
+
+    monkeypatch.delenv("MAGICK_BINARY")
+    monkeypatch.setenv("MAGICK_HOME", str(tmp_path))
+    monkeypatch.setattr("procurement_board.renderer.Path.is_file", lambda self: True)
+    assert find_magick_executable() is not None
+
+
+def test_render_with_imagemagick_mock_success(tmp_path: Path, sample_dataset, monkeypatch):
+    """Test ImageMagick rendering engine invocation with mocked subprocess."""
+    from procurement_board.renderer import render_shortage_board_image
+    inv, boms, demand, pos, lockfile = sample_dataset
+    items = compute_shortages(inv, boms, demand, pos, lockfile)
+
+    out_png = tmp_path / "im_board.png"
+
+    def mock_subprocess_run(cmd, capture_output, check):
+        # Last argument of cmd is output file
+        target_path = Path(cmd[-1])
+        # Write minimal valid PNG
+        from PIL import Image
+        img = Image.new("RGB", (100, 100), color="red")
+        img.save(target_path, format="PNG")
+
+        class MockCompletedProcess:
+            returncode = 0
+            stdout = b""
+            stderr = b""
+
+        return MockCompletedProcess()
+
+    monkeypatch.setattr("procurement_board.renderer.find_magick_executable", lambda custom_path=None: "magick")
+    monkeypatch.setattr("subprocess.run", mock_subprocess_run)
+
+    res = render_shortage_board_image(
+        items=items,
+        output_path=out_png,
+        lockfile_checksum=lockfile.checksum,
+        engine="imagemagick",
+    )
+    assert res.is_file()
+    assert res.stat().st_size > 0
+
+
+def test_render_with_imagemagick_mock_failure(tmp_path: Path, sample_dataset, monkeypatch):
+    """Test ImageMagick failure handling when engine is imagemagick."""
+    from procurement_board.exceptions import RendererError
+    from procurement_board.renderer import render_shortage_board_image
+    inv, boms, demand, pos, lockfile = sample_dataset
+    items = compute_shortages(inv, boms, demand, pos, lockfile)
+
+    def mock_subprocess_fail(cmd, capture_output, check):
+        class MockFailedProcess:
+            returncode = 1
+            stdout = b""
+            stderr = b"Command failed"
+
+        return MockFailedProcess()
+
+    monkeypatch.setattr("procurement_board.renderer.find_magick_executable", lambda custom_path=None: "magick")
+    monkeypatch.setattr("subprocess.run", mock_subprocess_fail)
+
+    with pytest.raises(RendererError, match="ImageMagick command failed"):
+        render_shortage_board_image(
+            items=items,
+            output_path=tmp_path / "fail.png",
+            engine="imagemagick",
+        )
+
+
+def test_render_engine_imagemagick_missing_binary(tmp_path: Path, sample_dataset, monkeypatch):
+    """Test requesting engine='imagemagick' when binary not found raises RendererError."""
+    from procurement_board.exceptions import RendererError
+    from procurement_board.renderer import render_shortage_board_image
+    inv, boms, demand, pos, lockfile = sample_dataset
+    items = compute_shortages(inv, boms, demand, pos, lockfile)
+
+    monkeypatch.setattr("procurement_board.renderer.find_magick_executable", lambda custom_path=None: None)
+
+    with pytest.raises(RendererError, match="ImageMagick engine requested but 'magick' executable not found"):
+        render_shortage_board_image(
+            items=items,
+            output_path=tmp_path / "fail.png",
+            engine="imagemagick",
+        )

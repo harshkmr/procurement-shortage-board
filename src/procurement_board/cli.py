@@ -72,6 +72,12 @@ def create_parser() -> argparse.ArgumentParser:
         help="Explicit path to ImageMagick 'magick' executable.",
     )
     parser.add_argument(
+        "--engine",
+        default="auto",
+        choices=["auto", "imagemagick", "pillow"],
+        help="Rendering engine to use for contact sheet (default: auto).",
+    )
+    parser.add_argument(
         "-v",
         "--verbose",
         action="store_true",
@@ -145,6 +151,7 @@ def run(argv: Sequence[str] | None = None) -> int:
             timestamp=summary.generated_at,
             risk_threshold=args.risk_threshold,
             magick_path=args.magick_path,
+            engine=args.engine,
         )
 
         # Summary printout
