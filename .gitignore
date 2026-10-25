@@ -34,7 +34,7 @@ env/
 !fixtures/**/*.png
 replenishment_summary.json
 
-# Scratch & temporary agent files
+# Temporary files
 .scratch/
 
 # OS files

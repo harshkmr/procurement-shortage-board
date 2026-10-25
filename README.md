@@ -9,12 +9,12 @@ A deterministic procurement shortage board in Python that ingests ERP fixture ex
 In hardware and electronics manufacturing, assembling complex products requires dozens of physical components. This tool provides deterministic shortage tracking and lockfile enforcement:
 
 1. **Ingests ERP Fixture Exports** (JSON) containing inventory records (`inventory.json`), Bills of Materials (`bom.json`), production schedules (`demand.json`), and open purchase orders (`purchase_orders.json`).
-2. **Enforces `supply_dependencies.lock`** — validates that all components are authorized, supplier IDs match contracted vendors, component revisions match engineering locks, and the lockfile SHA-256 checksum is valid.
-3. **Computes Net Shortages & MOQ Batching** — aggregates multi-assembly demand, deducts available stock (accounting for reserved quantities) and inbound PO shipments, and rounds order quantities to supplier Minimum Order Quantities (MOQ).
-4. **Assesses Composite Risk Tiers** — scores shortages on a 0–100 scale combining shortage severity, supplier lead times, and production order priority into tiers: `CRITICAL`, `HIGH`, `MEDIUM`, and `LOW`.
-5. **Emits Machine-Readable Replenishment Summary** — exports a sorted, deterministic JSON file suitable for purchasing systems and automated procurement pipelines.
-6. **Renders Visual Contact Sheet PNG** — uses ImageMagick (`magick`) to composite high-risk shortages into a dark-themed visual board with color-coded severity badges, with a built-in Pillow engine for 100% offline environments.
-7. **Embeds PNG Chunk Metadata** — injects RFC-2083 text chunks (`tEXt`) directly into the PNG image containing audit tags (checksum, risk counts, exposure, timestamp).
+2. **Enforces `supply_dependencies.lock`** - validates that all components are authorized, supplier IDs match contracted vendors, component revisions match engineering locks, and the lockfile SHA-256 checksum is valid.
+3. **Computes Net Shortages & MOQ Batching** - aggregates multi-assembly demand, deducts available stock (accounting for reserved quantities) and inbound PO shipments, and rounds order quantities to supplier Minimum Order Quantities (MOQ).
+4. **Assesses Composite Risk Tiers** - scores shortages on a 0-100 scale combining shortage severity, supplier lead times, and production order priority into tiers: `CRITICAL`, `HIGH`, `MEDIUM`, and `LOW`.
+5. **Emits Machine-Readable Replenishment Summary** - exports a sorted, deterministic JSON file suitable for purchasing systems and automated procurement pipelines.
+6. **Renders Visual Contact Sheet PNG** - uses ImageMagick (`magick`) to composite high-risk shortages into a dark-themed visual board with color-coded severity badges, with a built-in Pillow engine for 100% offline environments.
+7. **Embeds PNG Chunk Metadata** - injects RFC-2083 text chunks (`tEXt`) directly into the PNG image containing audit tags (checksum, risk counts, exposure, timestamp).
 
 All processing is **100% offline** with zero network requirements.
 
@@ -135,11 +135,11 @@ $$\text{ReplenishmentQty}(sku) = \begin{cases} 0 & \text{if } \text{NetShortage}
 ### 5. Extended Cost Exposure
 $$\text{TotalCost}(sku) = \text{round}(\text{ReplenishmentQty}(sku) \times \text{unit\_cost}, 2)$$
 
-### 6. Composite Risk Score (0–100 Points)
-The risk score evaluates operational severity without arbitrary heuristics:
-- **Shortage Severity (0–40 pts)**: $(\text{NetShortage} / \text{GrossDemand}) \times 40.0$
-- **Lead Time Factor (0–30 pts)**: $\min(30.0, (\text{lead\_time\_days} / 35.0) \times 30.0)$
-- **Production Urgency (0–30 pts)**: $30.0$ if needed for an `urgent` assembly order, $18.0$ for `standard`, $8.0$ for `low`.
+### 6. Composite Risk Score (0-100 Points)
+The risk score evaluates operational severity:
+- **Shortage Severity (0-40 pts)**: $(\text{NetShortage} / \text{GrossDemand}) \times 40.0$
+- **Lead Time Factor (0-30 pts)**: $\min(30.0, (\text{lead\_time\_days} / 35.0) \times 30.0)$
+- **Production Urgency (0-30 pts)**: $30.0$ if needed for an `urgent` assembly order, $18.0$ for `standard`, $8.0$ for `low`.
 
 **Risk Tier Classification:**
 - `CRITICAL`: Risk score $\ge 60.0$, OR net shortage $> 0$ with `urgent` priority and lead time $\ge 21$ days.
@@ -151,7 +151,7 @@ The risk score evaluates operational severity without arbitrary heuristics:
 
 ## How the Lockfile Works
 
-The `supply_dependencies.lock` file is the procurement equivalent of `poetry.lock` or `package-lock.json` in software:
+The `supply_dependencies.lock` file pins approved suppliers and revisions:
 
 ```json
 {
@@ -173,7 +173,7 @@ The `supply_dependencies.lock` file is the procurement equivalent of `poetry.loc
 ```
 
 - **Enforcement**: Checks that any required part exists in the lockfile, purchases only route to the locked supplier ID, and only authorized component revisions are used.
-- **Integrity**: `loader.py` verifies the SHA-256 checksum of the canonical entries on load, immediately detecting any accidental tampering or corruption.
+- **Integrity**: `loader.py` verifies the SHA-256 checksum of the canonical entries on load, detecting tampering or drift.
 
 ---
 
@@ -196,4 +196,4 @@ python -m pytest tests/ -v
 python -m pytest tests/ -v --cov=src/procurement_board --cov-report=term-missing
 ```
 
-All 55+ tests run 100% offline without network access or external binary prerequisites.
+All 74 tests run 100% offline without network access or external binary prerequisites.
