@@ -34,6 +34,9 @@ env/
 !fixtures/**/*.png
 replenishment_summary.json
 
+# Scratch & temporary agent files
+.scratch/
+
 # OS files
 Thumbs.db
 .DS_Store
