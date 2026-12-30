@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from datetime import datetime, timezone
+from decimal import Decimal, ROUND_HALF_UP
 from pathlib import Path
 from typing import Any
 
@@ -37,7 +38,11 @@ def build_replenishment_summary(
         timestamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
     shorted_items = [it for it in items if it.net_shortage > 0]
-    total_cost = round(sum(it.total_cost for it in items), 2)
+    total_cost = float(
+        sum((Decimal(str(it.total_cost)) for it in items), Decimal("0.00")).quantize(
+            Decimal("0.01"), rounding=ROUND_HALF_UP
+        )
+    )
     critical_count = sum(1 for it in items if it.risk_tier == RiskTier.CRITICAL)
     high_count = sum(1 for it in items if it.risk_tier == RiskTier.HIGH)
     status = "COMPLIANT" if len(violations) == 0 else "VIOLATIONS_DETECTED"

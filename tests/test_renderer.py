@@ -123,8 +123,12 @@ def test_find_magick_executable_env_vars(tmp_path: Path, monkeypatch):
 
     monkeypatch.delenv("MAGICK_BINARY")
     monkeypatch.setenv("MAGICK_HOME", str(tmp_path))
-    monkeypatch.setattr("procurement_board.renderer.Path.is_file", lambda self: True)
-    assert find_magick_executable() is not None
+    import os
+    magick_name = "magick.exe" if os.name == "nt" else "magick"
+    home_bin = tmp_path / magick_name
+    home_bin.touch()
+    home_bin.chmod(0o755)
+    assert find_magick_executable() == str(home_bin)
 
 
 def test_render_with_imagemagick_mock_success(tmp_path: Path, sample_dataset, monkeypatch):
@@ -215,3 +219,65 @@ def test_escape_magick_text():
     assert _escape_magick_text("100% pure") == "100%% pure"
     assert _escape_magick_text(r"C:\path\file") == r"C:\\path\\file"
     assert _escape_magick_text("normal text") == "normal text"
+
+
+def test_render_auto_fallback_warns_and_sets_software(
+    tmp_path: Path, sample_dataset, monkeypatch, capsys
+):
+    """Test auto engine warns on stderr and records Pillow Software tag on fallback."""
+    from procurement_board.png_metadata import extract_png_metadata
+    from procurement_board.renderer import render_shortage_board_image
+
+    inv, boms, demand, pos, lockfile = sample_dataset
+    items = compute_shortages(inv, boms, demand, pos, lockfile)
+
+    def mock_fail(cmd, capture_output, check):
+        class MockFailed:
+            returncode = 1
+            stdout = b""
+            stderr = b"magick failed \xff"
+
+        return MockFailed()
+
+    monkeypatch.setattr(
+        "procurement_board.renderer.find_magick_executable",
+        lambda custom_path=None: "magick",
+    )
+    monkeypatch.setattr("subprocess.run", mock_fail)
+
+    out_png = tmp_path / "fallback.png"
+    render_shortage_board_image(items=items, output_path=out_png, engine="auto")
+
+    captured = capsys.readouterr()
+    assert "falling back to Pillow engine" in captured.err
+    meta = extract_png_metadata(out_png)
+    assert meta["Software"] == "Pillow Procurement Board Engine"
+
+
+def test_imagemagick_command_parity_elements(sample_dataset):
+    """Test ImageMagick command list includes badge, footer, MOQ, lead time, and empty state."""
+    from procurement_board.renderer import _build_imagemagick_commands, _compute_canvas_dimensions
+
+    inv, boms, demand, pos, lockfile = sample_dataset
+    items = compute_shortages(inv, boms, demand, pos, lockfile)
+    shorted = [it for it in items if it.net_shortage > 0][:2]
+    dims = _compute_canvas_dimensions(len(shorted))
+    cmd = " ".join(
+        _build_imagemagick_commands(
+            shorted, dims, Path("out.png"), "magick", "2024-11-01", "sha256:abc", "HIGH", 100.0
+        )
+    )
+    assert "Lead Time:" in cmd
+    assert "MOQ:" in cmd
+    assert "Reorder:" in cmd
+    assert "Automated Procurement Board Pipeline" in cmd
+    assert "CRITICAL ACTION REQUIRED" in cmd
+
+    empty_dims = _compute_canvas_dimensions(0)
+    empty_cmd = " ".join(
+        _build_imagemagick_commands(
+            [], empty_dims, Path("out.png"), "magick", "2024-11-01", "sha256:abc", "HIGH", 0.0
+        )
+    )
+    assert "No high-risk procurement shortages" in empty_cmd
+    assert "SUPPLY CHAIN SECURE" in empty_cmd

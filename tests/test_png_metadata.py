@@ -129,3 +129,38 @@ def test_read_png_truncated_chunks():
     # Truncate length
     with pytest.raises(ValueError, match="Truncated PNG"):
         read_png_chunks(PNG_SIGNATURE + b"\x00\x00\x00\x10IHDR\x00")
+
+
+def test_create_text_chunk_validation():
+    """Test empty or null-containing tEXt keywords raise ValueError."""
+    with pytest.raises(ValueError, match="must not be empty"):
+        create_text_chunk("", "value")
+    with pytest.raises(ValueError, match="null bytes"):
+        create_text_chunk("bad\x00key", "value")
+
+
+def test_inject_png_metadata_deduplicates_keys(minimal_png_bytes: bytes):
+    """Test injecting metadata replaces existing tEXt chunks with matching keys."""
+    first = inject_png_metadata(minimal_png_bytes, {"Title": "Old", "Keep": "Yes"})
+    second = inject_png_metadata(first, {"Title": "New"})
+
+    chunks = read_png_chunks(second)
+    text_chunks = [c for c in chunks if c.chunk_type == b"tEXt"]
+    assert len(text_chunks) == 2
+
+    meta = extract_png_metadata(second)
+    assert meta["Title"] == "New"
+    assert meta["Keep"] == "Yes"
+
+
+def test_corrupt_compressed_itxt_raises(minimal_png_bytes: bytes):
+    """Test corrupt zlib payload in compressed iTXt raises ValueError."""
+    bad_itxt = PNGChunk(b"iTXt", b"Key\x00\x01\x00\x00\x00not-valid-zlib")
+    chunks = read_png_chunks(minimal_png_bytes)
+    parts = [PNG_SIGNATURE]
+    for c in chunks:
+        if c.chunk_type == b"IEND":
+            parts.append(bad_itxt.to_bytes())
+        parts.append(c.to_bytes())
+    with pytest.raises(ValueError, match="Failed to decompress iTXt chunk"):
+        extract_png_metadata(b"".join(parts))

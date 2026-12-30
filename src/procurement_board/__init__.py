@@ -39,7 +39,7 @@ from procurement_board.png_metadata import extract_png_metadata, inject_png_meta
 from procurement_board.renderer import render_shortage_board_image
 from procurement_board.summary import build_replenishment_summary, export_summary_json
 
-__version__ = "1.0.1"
+__version__ = "1.1.0"
 
 __all__ = [
     "BOMEntry",

@@ -3,7 +3,11 @@
 from __future__ import annotations
 
 import math
+import warnings
+from decimal import Decimal, ROUND_HALF_UP
 from typing import Iterable, Sequence
+
+ACTIVE_PO_STATUSES: frozenset[str] = frozenset({"open", "confirmed", "in_transit", "partial"})
 
 from procurement_board.models import (
     BOMEntry,
@@ -38,6 +42,11 @@ def calculate_gross_demand(
     for order in demand_orders:
         bom = boms.get(order.assembly_id)
         if not bom:
+            warnings.warn(
+                f"Demand order '{order.order_id}' references unknown assembly '{order.assembly_id}'",
+                UserWarning,
+                stacklevel=2,
+            )
             continue
 
         order_prio = order.priority.lower()
@@ -131,9 +140,11 @@ def compute_shortages(
     # 1. Gross Demand
     gross_demands, priorities = calculate_gross_demand(demand_orders, boms)
 
-    # 2. Inbound POs aggregated by SKU
+    # 2. Inbound POs aggregated by SKU (active statuses only)
     inbound_pos: dict[str, int] = {}
     for po in purchase_orders:
+        if po.status.lower() not in ACTIVE_PO_STATUSES:
+            continue
         inbound_pos[po.sku] = inbound_pos.get(po.sku, 0) + po.quantity
 
     # 3. Collect all SKUs that need evaluation:
@@ -186,7 +197,11 @@ def compute_shortages(
         else:
             replenishment_qty = 0
 
-        total_cost = round(replenishment_qty * unit_cost, 2)
+        total_cost = float(
+            (Decimal(replenishment_qty) * Decimal(str(unit_cost))).quantize(
+                Decimal("0.01"), rounding=ROUND_HALF_UP
+            )
+        )
 
         # Risk scoring
         priority = priorities.get(sku, "standard")

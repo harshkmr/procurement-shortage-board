@@ -211,11 +211,41 @@ def test_compute_shortages_unlocked_sku_fallback():
 
 
 def test_calculate_gross_demand_missing_bom_skipped():
-    """Test that demand order referencing unknown assembly is safely skipped."""
+    """Test that demand order referencing unknown assembly warns and is skipped."""
     orders = [DemandOrder("ORD-X", "NONEXISTENT-ASSY", 100, "", "standard")]
-    demands, prios = calculate_gross_demand(orders, {})
+    with pytest.warns(UserWarning, match="unknown assembly 'NONEXISTENT-ASSY'"):
+        demands, prios = calculate_gross_demand(orders, {})
     assert len(demands) == 0
     assert len(prios) == 0
+
+
+def test_compute_shortages_ignores_inactive_pos():
+    """Test that cancelled and draft POs are excluded from inbound supply."""
+    lock = Lockfile(
+        lockfile_version="1.0",
+        generated_at="2024-11-01T00:00:00Z",
+        checksum="sha256:abc",
+        entries={
+            "SKU-1": LockedSupplyEntry("SKU-1", "SUP-1", "Sup", "rev-A", 10.0, 5, 1, "USD")
+        },
+    )
+    bom = {
+        "ASSY": BOMEntry("ASSY", "Assy", "1", (ComponentRequirement("SKU-1", 1, ""),))
+    }
+    pos = [
+        PurchaseOrder("PO-1", "SKU-1", 30, "SUP-1", "Sup", "2024-12-01", "confirmed"),
+        PurchaseOrder("PO-2", "SKU-1", 50, "SUP-1", "Sup", "2024-12-01", "cancelled"),
+        PurchaseOrder("PO-3", "SKU-1", 20, "SUP-1", "Sup", "2024-12-01", "draft"),
+    ]
+    shortages = compute_shortages(
+        inventory={"SKU-1": InventoryItem("SKU-1", "", "", 10, 0, "pcs", "WH-1")},
+        boms=bom,
+        demand_orders=[DemandOrder("ORD-1", "ASSY", 100, "", "standard")],
+        purchase_orders=pos,
+        lockfile=lock,
+    )
+    assert shortages[0].inbound_po_qty == 30
+    assert shortages[0].net_shortage == 60
 
 
 def test_calculate_risk_score_urgent_lead_time_critical_edge():

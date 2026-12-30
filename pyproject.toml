@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "procurement-board"
-version = "1.0.1"
+version = "1.1.0"
 description = "Deterministic procurement shortage board with ImageMagick contact sheet rendering"
 requires-python = ">=3.12"
 dependencies = ["Pillow>=10.0"]

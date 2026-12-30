@@ -133,8 +133,10 @@ def extract_png_metadata(stream_or_bytes: bytes | BinaryIO | str | Path) -> dict
                         if comp_flag == 1:
                             try:
                                 text_bytes = zlib.decompress(text_bytes)
-                            except Exception:
-                                pass
+                            except zlib.error as err:
+                                raise ValueError(
+                                    f"Failed to decompress iTXt chunk '{key}': {err}"
+                                ) from err
                         val = text_bytes.decode("utf-8", errors="replace")
                         metadata[key] = val
 
@@ -145,12 +147,19 @@ def create_text_chunk(keyword: str, text: str) -> PNGChunk:
     """Create a standard RFC-2083 tEXt chunk.
 
     Args:
-        keyword: String keyword (1-79 chars).
+        keyword: String keyword (1-79 chars, no null bytes).
         text: Text value string.
 
     Returns:
         PNGChunk with type b'tEXt'.
+
+    Raises:
+        ValueError: If keyword is empty or contains null bytes.
     """
+    if not keyword:
+        raise ValueError("PNG tEXt keyword must not be empty")
+    if "\x00" in keyword:
+        raise ValueError("PNG tEXt keyword must not contain null bytes")
     key_bytes = keyword.encode("latin-1", errors="replace")[:79]
     val_bytes = text.encode("latin-1", errors="replace")
     return PNGChunk(chunk_type=b"tEXt", data=key_bytes + b"\x00" + val_bytes)
@@ -203,11 +212,19 @@ def inject_png_metadata(
     chunks = read_png_chunks(png_bytes)
     output_parts = [PNG_SIGNATURE]
 
-    # Collect existing chunks up to IEND
+    # Collect existing chunks up to IEND, dropping text chunks whose key is replaced
+    keys_to_replace = {str(k) for k in metadata}
     iend_chunk: PNGChunk | None = None
     for chunk in chunks:
         if chunk.chunk_type == b"IEND":
             iend_chunk = chunk
+        elif chunk.chunk_type in (b"tEXt", b"iTXt"):
+            parts = chunk.data.split(b"\x00", 1)
+            encoding = "latin-1" if chunk.chunk_type == b"tEXt" else "utf-8"
+            existing_key = parts[0].decode(encoding, errors="replace") if parts else ""
+            if existing_key in keys_to_replace:
+                continue
+            output_parts.append(chunk.to_bytes())
         else:
             output_parts.append(chunk.to_bytes())
 

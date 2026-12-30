@@ -11,6 +11,7 @@ import io
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 from typing import Sequence
@@ -38,19 +39,24 @@ TIER_COLORS: dict[RiskTier, dict[str, str]] = {
 }
 
 
+def _is_executable_file(path: str | Path) -> bool:
+    """Return True if path points to an existing executable file."""
+    return os.path.isfile(path) and os.access(path, os.X_OK)
+
+
 def find_magick_executable(custom_path: str | None = None) -> str | None:
     """Detect available ImageMagick 'magick' executable."""
-    if custom_path and os.path.isfile(custom_path) and os.access(custom_path, os.X_OK):
+    if custom_path and _is_executable_file(custom_path):
         return custom_path
 
     env_binary = os.environ.get("MAGICK_BINARY")
-    if env_binary and os.path.isfile(env_binary):
+    if env_binary and _is_executable_file(env_binary):
         return env_binary
 
     env_home = os.environ.get("MAGICK_HOME")
     if env_home:
         candidate = Path(env_home) / ("magick.exe" if os.name == "nt" else "magick")
-        if candidate.is_file():
+        if _is_executable_file(candidate):
             return str(candidate)
 
     found = shutil.which("magick")
@@ -238,41 +244,86 @@ def _build_imagemagick_commands(
     h_h = dims["header_h"]
     crit_count = sum(1 for it in high_risk_items if it.risk_tier == RiskTier.CRITICAL)
 
+    status_text = (
+        "STATUS: CRITICAL ACTION REQUIRED" if high_risk_items else "STATUS: SUPPLY CHAIN SECURE"
+    )
+    status_color = "#d90429" if high_risk_items else "#2a9d8f"
+
     cmd = [
         magick_bin,
         "-size", f"{w}x{h}", f"xc:{COLOR_CANVAS_BG}",
         "-fill", COLOR_HEADER_BG, "-draw", f"rectangle 0,0 {w},{h_h}",
         "-stroke", "#e63946", "-strokewidth", "3", "-draw", f"line 0,{h_h} {w},{h_h}",
         "-stroke", "none",
-        "-fill", COLOR_TEXT_PRIMARY, "-pointsize", "22", "-annotate", "+40+45", "PROCUREMENT SHORTAGE & RISK BOARD",
+        "-fill", COLOR_TEXT_PRIMARY, "-pointsize", "22",
+        "-annotate", "+40+45", "PROCUREMENT SHORTAGE & RISK BOARD",
         "-fill", COLOR_TEXT_SECONDARY, "-pointsize", "13",
         "-annotate", "+40+75", _escape_magick_text(
-            f"Generated: {timestamp or 'N/A'} | Lockfile: {checksum[:16]} | "
-            f"Critical: {crit_count} | Exposure: ${exposure:,.2f}"
+            f"Generated: {timestamp or 'N/A'} | Lockfile: {checksum[:16]}... | "
+            f"Threshold: {threshold} | Critical: {crit_count} | Exposure: ${exposure:,.2f}"
         ),
+        "-fill", status_color, "-draw", "roundrectangle 40,95 320,125 6,6",
+        "-fill", "#ffffff", "-pointsize", "12", "-annotate", "+50+114", status_text,
     ]
 
     start_x, start_y = 40, h_h + dims["gap"]
-    for idx, item in enumerate(high_risk_items):
-        col = idx % dims["cols"]
-        row = idx // dims["cols"]
-        cx = start_x + col * (dims["card_w"] + dims["gap"])
-        cy = start_y + row * (dims["card_h"] + dims["gap"])
-        cw, ch = dims["card_w"], dims["card_h"]
-        tier_style = TIER_COLORS.get(item.risk_tier, TIER_COLORS[RiskTier.MEDIUM])
-
+    if not high_risk_items:
         cmd.extend([
             "-fill", COLOR_CARD_BG, "-stroke", COLOR_CARD_BORDER, "-strokewidth", "1",
-            "-draw", f"roundrectangle {cx},{cy} {cx+cw},{cy+ch} 8,8",
+            "-draw", f"roundrectangle {start_x},{start_y} {w - start_x},{start_y + 120} 8,8",
             "-stroke", "none",
-            "-fill", tier_style["badge_bg"],
-            "-draw", f"roundrectangle {cx},{cy} {cx+6},{cy+ch} 4,4",
-            "-fill", COLOR_TEXT_PRIMARY, "-pointsize", "16", "-annotate", f"+{cx+18}+{cy+30}", _escape_magick_text(item.sku),
-            "-fill", COLOR_TEXT_SECONDARY, "-pointsize", "12", "-annotate", f"+{cx+18}+{cy+50}", _escape_magick_text(item.description[:35]),
-            "-fill", "#ef233c", "-pointsize", "12", "-annotate", f"+{cx+18}+{cy+85}", _escape_magick_text(f"Shortage: -{item.net_shortage:,} pcs"),
-            "-fill", COLOR_TEXT_PRIMARY, "-pointsize", "12", "-annotate", f"+{cx+18}+{cy+110}", _escape_magick_text(f"Supplier: {item.supplier_id} | Rev: {item.locked_revision}"),
-            "-fill", "#fcbf49", "-pointsize", "12", "-annotate", f"+{cx+18}+{cy+155}", _escape_magick_text(f"Ext. Cost: ${item.total_cost:,.2f}"),
+            "-fill", "#2a9d8f", "-pointsize", "14",
+            "-annotate", f"+{start_x + 30}+{start_y + 62}",
+            "No high-risk procurement shortages identified matching current threshold.",
         ])
+    else:
+        for idx, item in enumerate(high_risk_items):
+            col = idx % dims["cols"]
+            row = idx // dims["cols"]
+            cx = start_x + col * (dims["card_w"] + dims["gap"])
+            cy = start_y + row * (dims["card_h"] + dims["gap"])
+            cw, ch = dims["card_w"], dims["card_h"]
+            tier_style = TIER_COLORS.get(item.risk_tier, TIER_COLORS[RiskTier.MEDIUM])
+            badge = _escape_magick_text(f" {item.risk_tier.name} ({item.risk_score:.0f}) ")
+
+            cmd.extend([
+                "-fill", COLOR_CARD_BG, "-stroke", COLOR_CARD_BORDER, "-strokewidth", "1",
+                "-draw", f"roundrectangle {cx},{cy} {cx + cw},{cy + ch} 8,8",
+                "-stroke", "none",
+                "-fill", tier_style["badge_bg"],
+                "-draw", f"roundrectangle {cx},{cy} {cx + 6},{cy + ch} 4,4",
+                "-fill", COLOR_TEXT_PRIMARY, "-pointsize", "16",
+                "-annotate", f"+{cx + 18}+{cy + 30}", _escape_magick_text(item.sku),
+                "-fill", tier_style["badge_bg"],
+                "-draw", f"roundrectangle {cx + cw - 120},{cy + 12} {cx + cw - 14},{cy + 34} 4,4",
+                "-fill", tier_style["text"], "-pointsize", "11",
+                "-annotate", f"+{cx + cw - 114}+{cy + 27}", badge,
+                "-fill", COLOR_TEXT_SECONDARY, "-pointsize", "12",
+                "-annotate", f"+{cx + 18}+{cy + 50}", _escape_magick_text(item.description[:35]),
+                "-fill", "#ef233c", "-pointsize", "12",
+                "-annotate", f"+{cx + 18}+{cy + 85}",
+                _escape_magick_text(
+                    f"Shortage: -{item.net_shortage:,} pcs (Reorder: {item.replenishment_qty:,})"
+                ),
+                "-fill", COLOR_TEXT_PRIMARY, "-pointsize", "12",
+                "-annotate", f"+{cx + 18}+{cy + 110}",
+                _escape_magick_text(f"Supplier: {item.supplier_id} | Rev: {item.locked_revision}"),
+                "-fill", COLOR_TEXT_SECONDARY, "-pointsize", "12",
+                "-annotate", f"+{cx + 18}+{cy + 135}",
+                _escape_magick_text(f"Lead Time: {item.lead_time_days} days | MOQ: {item.moq:,}"),
+                "-fill", "#fcbf49", "-pointsize", "12",
+                "-annotate", f"+{cx + 18}+{cy + 160}",
+                _escape_magick_text(f"Est. Exposure: ${item.total_cost:,.2f} {item.currency}"),
+            ])
+
+    footer_y = h - dims["footer_h"]
+    cmd.extend([
+        "-fill", COLOR_HEADER_BG, "-draw", f"rectangle 0,{footer_y} {w},{h}",
+        "-fill", COLOR_TEXT_MUTED, "-pointsize", "11",
+        "-annotate", f"+40+{footer_y + 34}",
+        "Automated Procurement Board Pipeline | Enforcing supply_dependencies.lock | "
+        "Deterministic Render",
+    ])
 
     cmd.append(str(out_file))
     return cmd
@@ -304,7 +355,10 @@ def _render_imagemagick_canvas(
         )
         result = subprocess.run(cmd, capture_output=True, check=False)
         if result.returncode != 0:
-            raise RendererError(f"ImageMagick command failed with exit code {result.returncode}: {result.stderr.decode()}")
+            err_text = result.stderr.decode("utf-8", errors="replace")
+            raise RendererError(
+                f"ImageMagick command failed with exit code {result.returncode}: {err_text}"
+            )
         return tmp_path.read_bytes()
     finally:
         if tmp_path.exists():
@@ -318,12 +372,18 @@ def _build_metadata_dict(
     checksum: str,
     timestamp: str,
     threshold: str,
+    engine_used: str = "pillow",
 ) -> dict[str, str]:
     """Create metadata dictionary for PNG chunk injection."""
     total_shorted = sum(1 for it in items if it.net_shortage > 0)
+    software = (
+        "ImageMagick Procurement Board Engine"
+        if engine_used == "imagemagick"
+        else "Pillow Procurement Board Engine"
+    )
     return {
         "Title": "Procurement Shortage Board",
-        "Software": "ImageMagick Procurement Board Engine",
+        "Software": software,
         "Generated-At": str(timestamp),
         "Lockfile-Checksum": str(checksum),
         "Total-Shortage-Items": str(total_shorted),
@@ -375,6 +435,7 @@ def render_shortage_board_image(
         use_magick = True
 
     raw_png: bytes | None = None
+    engine_used = "pillow"
     if use_magick and magick_bin:
         try:
             raw_png = _render_imagemagick_canvas(
@@ -385,10 +446,14 @@ def render_shortage_board_image(
                 threshold=risk_threshold,
                 magick_bin=magick_bin,
             )
+            engine_used = "imagemagick"
         except Exception as err:
             if engine == "imagemagick":
                 raise
-            # Fall back to Pillow on unexpected ImageMagick failure
+            print(
+                f"[WARN] ImageMagick render failed ({err}); falling back to Pillow engine.",
+                file=sys.stderr,
+            )
             raw_png = None
 
     if raw_png is None:
@@ -399,6 +464,7 @@ def render_shortage_board_image(
             timestamp=timestamp,
             threshold=risk_threshold,
         )
+        engine_used = "pillow"
 
     metadata = _build_metadata_dict(
         items=items,
@@ -407,6 +473,7 @@ def render_shortage_board_image(
         checksum=lockfile_checksum,
         timestamp=timestamp,
         threshold=risk_threshold,
+        engine_used=engine_used,
     )
 
     final_png = inject_png_metadata(raw_png, metadata)
