@@ -257,3 +257,11 @@ def test_load_lockfile_error_branches(tmp_path: Path):
     f2.write_text(json.dumps({"entries": {"SKU1": {"supplier_id": "S1", "unit_cost": "bad"}}}), encoding="utf-8")
     with pytest.raises(LockfileIntegrityError, match="Invalid value type"):
         load_lockfile(f2, verify_checksum=False)
+
+
+def test_load_lockfile_missing_checksum_rejected(tmp_path: Path):
+    """Test missing or empty checksum raises LockfileIntegrityError when verification is enabled."""
+    f = tmp_path / "lock_no_checksum.json"
+    f.write_text(json.dumps({"entries": {"SKU1": {"supplier_id": "S1"}}}), encoding="utf-8")
+    with pytest.raises(LockfileIntegrityError, match="missing or empty"):
+        load_lockfile(f, verify_checksum=True)

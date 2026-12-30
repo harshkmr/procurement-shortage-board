@@ -248,7 +248,11 @@ def load_lockfile(filepath: str | Path, verify_checksum: bool = True) -> Lockfil
         if not isinstance(raw_entries, dict):
             raise LockfileIntegrityError("'entries' key in lockfile must be a dictionary")
 
-        if verify_checksum and checksum:
+        if verify_checksum:
+            if not checksum:
+                raise LockfileIntegrityError(
+                    "Lockfile checksum is missing or empty while checksum verification is enabled"
+                )
             computed = calculate_lockfile_checksum(raw_entries)
             if checksum != computed:
                 raise LockfileIntegrityError(

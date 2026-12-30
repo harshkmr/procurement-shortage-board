@@ -250,3 +250,35 @@ def test_deterministic_ordering(sample_dataset):
             assert a.net_shortage >= b.net_shortage
         else:
             assert a.sku <= b.sku
+
+
+def test_moq_zero_returns_net_shortage():
+    """Test that MOQ of 0 uses net_shortage directly instead of multiplying to 0."""
+    lock = Lockfile(
+        lockfile_version="1.0",
+        generated_at="2024-11-01T00:00:00Z",
+        checksum="sha256:abc",
+        entries={
+            "ITEM-MOQ0": LockedSupplyEntry(
+                "ITEM-MOQ0", "SUP-1", "Sup", "rev-A", 2.0, 5, 0, "USD"
+            )
+        },
+    )
+    bom = {
+        "ASSY": BOMEntry(
+            assembly_id="ASSY",
+            assembly_name="Assy",
+            revision="1",
+            components=(ComponentRequirement("ITEM-MOQ0", 1, ""),),
+        )
+    }
+    shortages = compute_shortages(
+        inventory={"ITEM-MOQ0": InventoryItem("ITEM-MOQ0", "", "", 0, 0, "", "")},
+        boms=bom,
+        demand_orders=[DemandOrder("1", "ASSY", 17, "", "standard")],
+        purchase_orders=[],
+        lockfile=lock,
+    )
+    assert shortages[0].net_shortage == 17
+    assert shortages[0].replenishment_qty == 17
+    assert shortages[0].total_cost == 34.0

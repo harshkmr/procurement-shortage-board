@@ -215,6 +215,14 @@ def _render_pillow_canvas(
     return buf.getvalue()
 
 
+def _escape_magick_text(text: str) -> str:
+    """Escape special characters interpreted by ImageMagick -annotate."""
+    escaped = text.replace("\\", "\\\\").replace("%", "%%")
+    if escaped.startswith("@"):
+        escaped = "\\" + escaped
+    return escaped
+
+
 def _build_imagemagick_commands(
     high_risk_items: list[ShortageItem],
     dims: dict[str, int],
@@ -238,7 +246,10 @@ def _build_imagemagick_commands(
         "-stroke", "none",
         "-fill", COLOR_TEXT_PRIMARY, "-pointsize", "22", "-annotate", "+40+45", "PROCUREMENT SHORTAGE & RISK BOARD",
         "-fill", COLOR_TEXT_SECONDARY, "-pointsize", "13",
-        "-annotate", "+40+75", f"Generated: {timestamp or 'N/A'} | Lockfile: {checksum[:16]} | Critical: {crit_count} | Exposure: ${exposure:,.2f}",
+        "-annotate", "+40+75", _escape_magick_text(
+            f"Generated: {timestamp or 'N/A'} | Lockfile: {checksum[:16]} | "
+            f"Critical: {crit_count} | Exposure: ${exposure:,.2f}"
+        ),
     ]
 
     start_x, start_y = 40, h_h + dims["gap"]
@@ -256,11 +267,11 @@ def _build_imagemagick_commands(
             "-stroke", "none",
             "-fill", tier_style["badge_bg"],
             "-draw", f"roundrectangle {cx},{cy} {cx+6},{cy+ch} 4,4",
-            "-fill", COLOR_TEXT_PRIMARY, "-pointsize", "16", "-annotate", f"+{cx+18}+{cy+30}", item.sku,
-            "-fill", COLOR_TEXT_SECONDARY, "-pointsize", "12", "-annotate", f"+{cx+18}+{cy+50}", item.description[:35],
-            "-fill", "#ef233c", "-pointsize", "12", "-annotate", f"+{cx+18}+{cy+85}", f"Shortage: -{item.net_shortage:,} pcs",
-            "-fill", COLOR_TEXT_PRIMARY, "-pointsize", "12", "-annotate", f"+{cx+18}+{cy+110}", f"Supplier: {item.supplier_id} | Rev: {item.locked_revision}",
-            "-fill", "#fcbf49", "-pointsize", "12", "-annotate", f"+{cx+18}+{cy+155}", f"Ext. Cost: ${item.total_cost:,.2f}",
+            "-fill", COLOR_TEXT_PRIMARY, "-pointsize", "16", "-annotate", f"+{cx+18}+{cy+30}", _escape_magick_text(item.sku),
+            "-fill", COLOR_TEXT_SECONDARY, "-pointsize", "12", "-annotate", f"+{cx+18}+{cy+50}", _escape_magick_text(item.description[:35]),
+            "-fill", "#ef233c", "-pointsize", "12", "-annotate", f"+{cx+18}+{cy+85}", _escape_magick_text(f"Shortage: -{item.net_shortage:,} pcs"),
+            "-fill", COLOR_TEXT_PRIMARY, "-pointsize", "12", "-annotate", f"+{cx+18}+{cy+110}", _escape_magick_text(f"Supplier: {item.supplier_id} | Rev: {item.locked_revision}"),
+            "-fill", "#fcbf49", "-pointsize", "12", "-annotate", f"+{cx+18}+{cy+155}", _escape_magick_text(f"Ext. Cost: ${item.total_cost:,.2f}"),
         ])
 
     cmd.append(str(out_file))

@@ -204,3 +204,14 @@ def test_render_engine_imagemagick_missing_binary(tmp_path: Path, sample_dataset
             output_path=tmp_path / "fail.png",
             engine="imagemagick",
         )
+
+
+def test_escape_magick_text():
+    """Test ImageMagick -annotate text escaping for @, %, and backslashes."""
+    from procurement_board.renderer import _escape_magick_text
+
+    assert _escape_magick_text("@/etc/passwd") == r"\@/etc/passwd"
+    assert _escape_magick_text("@secret.txt") == r"\@secret.txt"
+    assert _escape_magick_text("100% pure") == "100%% pure"
+    assert _escape_magick_text(r"C:\path\file") == r"C:\\path\\file"
+    assert _escape_magick_text("normal text") == "normal text"

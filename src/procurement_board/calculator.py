@@ -179,8 +179,10 @@ def compute_shortages(
 
         # Replenishment calculation with MOQ batching
         if net_shortage > 0:
-            moq_batches = math.ceil(net_shortage / moq) if moq > 0 else net_shortage
-            replenishment_qty = moq_batches * moq
+            if moq > 0:
+                replenishment_qty = math.ceil(net_shortage / moq) * moq
+            else:
+                replenishment_qty = net_shortage
         else:
             replenishment_qty = 0
 
