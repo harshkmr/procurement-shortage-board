@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import argparse
 import sys
-from pathlib import Path
 from typing import Sequence
 
 from procurement_board.calculator import compute_shortages
@@ -16,10 +15,7 @@ from procurement_board.exceptions import (
     RendererError,
 )
 from procurement_board.loader import load_all_fixtures
-from procurement_board.lockfile import (
-    enforce_strict_compliance,
-    validate_lockfile_compliance,
-)
+from procurement_board.lockfile import validate_lockfile_compliance
 from procurement_board.renderer import render_shortage_board_image
 from procurement_board.summary import build_replenishment_summary, export_summary_json
 

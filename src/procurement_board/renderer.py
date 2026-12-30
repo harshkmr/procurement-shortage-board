@@ -20,7 +20,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 from procurement_board.exceptions import RendererError
 from procurement_board.models import RiskTier, ShortageItem
-from procurement_board.png_metadata import extract_png_metadata, inject_png_metadata
+from procurement_board.png_metadata import inject_png_metadata
 
 # Typed Color Palette Constants (Industrial Dark Command Center Theme)
 COLOR_CANVAS_BG: str = "#13151b"

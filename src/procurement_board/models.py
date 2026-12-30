@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import enum
 from dataclasses import dataclass, field
-from typing import Any
 
 
 class RiskTier(enum.Enum):
@@ -142,7 +141,7 @@ class Lockfile:
     """Parsed supply_dependencies.lock file.
 
     Note: ``entries`` is a regular ``dict`` (mutable container) inside a frozen
-    dataclass.  This is an intentional design choice — the ``dict`` is built
+    dataclass.  This is an intentional design choice - the ``dict`` is built
     once during construction and never mutated afterwards.  Using a frozen
     dataclass still prevents *reassignment* of the attribute, and the dict
     contents are themselves frozen ``LockedSupplyEntry`` instances, so the

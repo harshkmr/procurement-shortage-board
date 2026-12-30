@@ -1,4 +1,4 @@
-"""Procurement Shortage Board — deterministic shortage analysis with ImageMagick rendering."""
+"""Procurement Shortage Board - deterministic shortage analysis with ImageMagick rendering."""
 
 from procurement_board.calculator import calculate_risk_score, compute_shortages
 from procurement_board.exceptions import (
@@ -39,7 +39,7 @@ from procurement_board.png_metadata import extract_png_metadata, inject_png_meta
 from procurement_board.renderer import render_shortage_board_image
 from procurement_board.summary import build_replenishment_summary, export_summary_json
 
-__version__ = "1.1.0"
+__version__ = "1.1.1"
 
 __all__ = [
     "BOMEntry",
